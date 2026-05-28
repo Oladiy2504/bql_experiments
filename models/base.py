@@ -10,6 +10,13 @@ class AgentSpec:
     kwargs: dict = field(default_factory=dict)
 
 
+@dataclass
+class NeuralAgentSpec:
+    name: str
+    cls: object
+    kwargs: dict = field(default_factory=dict)
+
+
 class BaseTabularAgent:
     def __init__(self, n_states, n_agents, n_actions, gamma=0.95, seed=None):
         self.n_states = n_states

@@ -1,4 +1,5 @@
 import numpy as np
+
 from .base import BaseTabularAgent
 
 
@@ -14,7 +15,7 @@ class PerAgentReplayBuffer:
         return len(self.data)
 
     def add(self, state, action, reward, next_state, done):
-        item = (state, action, reward, next_state, done)
+        item = (state, action, float(reward), next_state, done)
         if self.capacity is None or len(self.data) < self.capacity:
             self.data.append(item)
         else:
@@ -37,31 +38,52 @@ class PerAgentReplayBuffer:
         )
 
 
-class BQLBufferSeriesAgent(BaseTabularAgent):
+class BQLTabularAgent(BaseTabularAgent):
+    """
+    Faithful tabular BQL agent with a per-agent buffer series.
+
+    This follows Algorithm 1 from Best Possible Q-Learning: during each
+    collection epoch every agent uses a deterministic policy made of greedy
+    actions outside an explored state subset and a randomly initialized action
+    on explored states. After the epoch, each agent samples one historical
+    buffer and applies the simplified best possible operator:
+
+        Qe_i <- E[r + gamma max_a Q_i(s', a)]
+        Q_i  <- max(Q_i, Qe_i)
+
+    Setting lambda_value > 0 switches the second step to the weighted-max
+    practical variant used to damp overestimation.
+    """
 
     def __init__(self, n_states, n_agents, n_actions, gamma=0.95, alpha_qe=0.1, alpha_q=1.0,
                  lambda_value=0.0, batch_size=64, updates_per_epoch=200, collect_episodes_per_buffer=50,
                  buffer_capacity=None, explore_state_prob=0.8, greedy_collection=False,
-                 q_init=0.0, seed=None):
+                 q_init=0.0, qe_init=None, seed=None):
 
         super().__init__(n_states, n_agents, n_actions, gamma=gamma, seed=seed)
 
-        self.alpha_qe = alpha_qe
-        self.alpha_q = alpha_q
-        self.lambda_value = lambda_value
-        self.batch_size = batch_size
-        self.updates_per_epoch = updates_per_epoch
-        self.collect_episodes_per_buffer = collect_episodes_per_buffer
+        self.alpha_qe = float(alpha_qe)
+        self.alpha_q = float(alpha_q)
+        self.lambda_value = float(lambda_value)
+        self.batch_size = int(batch_size)
+        self.updates_per_epoch = int(updates_per_epoch)
+        self.collect_episodes_per_buffer = int(collect_episodes_per_buffer)
         self.buffer_capacity = buffer_capacity
-        self.explore_state_prob = explore_state_prob
-        self.greedy_collection = greedy_collection
+        self.explore_state_prob = float(explore_state_prob)
+        self.greedy_collection = bool(greedy_collection)
 
+        if self.collect_episodes_per_buffer <= 0:
+            raise ValueError("collect_episodes_per_buffer must be positive")
+        if not 0.0 <= self.explore_state_prob <= 1.0:
+            raise ValueError("explore_state_prob must be in [0, 1]")
+
+        qe_init_value = q_init if qe_init is None else qe_init
         self.q_agents = [
             np.full((self.n_states, self.n_actions), q_init, dtype=np.float64)
             for _ in range(self.n_agents)
         ]
         self.qe_agents = [
-            np.full((self.n_states, self.n_actions), q_init, dtype=np.float64)
+            np.full((self.n_states, self.n_actions), qe_init_value, dtype=np.float64)
             for _ in range(self.n_agents)
         ]
 
@@ -122,13 +144,10 @@ class BQLBufferSeriesAgent(BaseTabularAgent):
                 self.buffer_series[i].append(self.current_buffers[i])
 
             self.offline_train(self.updates_per_epoch)
-
             self._start_new_buffer_epoch()
 
     def _sample_random_buffer_for_agent(self, agent_id):
         buffers = self.buffer_series[agent_id]
-        if len(buffers) == 0:
-            return None
         non_empty = [buf for buf in buffers if len(buf) > 0]
         if len(non_empty) == 0:
             return None

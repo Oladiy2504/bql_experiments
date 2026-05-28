@@ -1,9 +1,10 @@
-from .base import BaseTabularAgent, AgentSpec
+from .base import BaseTabularAgent, AgentSpec, NeuralAgentSpec
 from .iql import IQLAgent
 from .hysteretic import HystereticQLearningAgent
 from .joint_q import JointQAgent
-from .bql import BQLAgent
-from .bql_buffer_series import BQLBufferSeriesAgent
+from ..deprecated.bql import BQLPracticalAgent
+from .bql_tabular import BQLTabularAgent
+from .neural_torch import TorchNeuralIQLAgent, TorchNeuralHystereticIQLAgent, TorchNeuralBQLAgent
 
 __all__ = [
     "BaseTabularAgent",
@@ -11,6 +12,10 @@ __all__ = [
     "IQLAgent",
     "HystereticQLearningAgent",
     "JointQAgent",
-    "BQLAgent",
-    "BQLBufferSeriesAgent"
+    "BQLPracticalAgent",
+    "BQLTabularAgent",
+    "TorchNeuralIQLAgent",
+    "TorchNeuralHystereticIQLAgent",
+    "TorchNeuralBQLAgent",
+    "NeuralAgentSpec"
 ]

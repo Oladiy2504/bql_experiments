@@ -38,6 +38,7 @@ def train_tabular_agent(env_ctor, env_kwargs, agent_cls, agent_kwargs, cfg, algo
 
     logs = []
     return_window = deque(maxlen=100)
+    total_env_steps = 0
     iterator = range(cfg.episodes)
     if cfg.show_progress:
         iterator = tqdm(iterator, desc=f"{algorithm_name} seed={seed}", leave=False)
@@ -62,6 +63,7 @@ def train_tabular_agent(env_ctor, env_kwargs, agent_cls, agent_kwargs, cfg, algo
 
         agent.end_episode(episode)
         return_window.append(total_reward)
+        total_env_steps += steps
 
         if episode % cfg.eval_every == 0 or episode == cfg.episodes - 1:
             eval_kwargs = dict(env_kwargs)
@@ -74,6 +76,7 @@ def train_tabular_agent(env_ctor, env_kwargs, agent_cls, agent_kwargs, cfg, algo
                 "seed": seed,
                 "episode": episode,
                 "epsilon": epsilon,
+                "env_steps": int(total_env_steps),
                 "train_return": float(total_reward),
                 "train_return_ma100": float(np.mean(return_window)),
                 "steps": int(steps),
